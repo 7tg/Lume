@@ -41,4 +41,6 @@ jobs:
         with: { name: Lume-macOS-sideload, path: Lume-macOS-sideload.zip }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: build-log, path: ${{ runner.temp }}/build.log }
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
