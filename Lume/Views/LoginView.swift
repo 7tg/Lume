@@ -58,6 +58,7 @@ struct LoginView: View {
     // m3u fields
     @State private var m3uURL = ""
     @State private var epgURL = ""
+    @State private var userAgent = ""
     #if !os(tvOS)
         @State private var showFileImporter = false
     #endif
@@ -142,6 +143,14 @@ struct LoginView: View {
                         StalkerLoginSection(name: $name, portalURL: $portalURL, macAddress: $macAddress, username: $username, password: $password)
                     case .mediaServer:
                         MediaServerLoginSection(name: $name, serverURL: $mediaServerURL, username: $username, password: $password)
+                    }
+
+                    if sourceType == .xtream || sourceType == .m3u {
+                        Section {
+                            UserAgentField(text: $userAgent)
+                        } header: {
+                            Text("User-Agent")
+                        }
                     }
 
                     if let errorMessage {
@@ -365,6 +374,11 @@ struct LoginView: View {
         loginXtream(serverURL: hint.baseURL, username: hint.username, password: hint.password)
     }
 
+    private var enteredUserAgent: String? {
+        let ua = userAgent.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ua.isEmpty ? nil : ua
+    }
+
     var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -383,6 +397,7 @@ struct LoginView: View {
                 username: username,
                 password: password
             )
+            playlist.userAgent = enteredUserAgent
 
             let client = XtreamClient()
             do {
@@ -421,8 +436,9 @@ struct LoginView: View {
                     // Cheap validation: stream just the head of the file and check
                     // for m3u markers, so adding a huge playlist stays instant —
                     // the full download happens during the first sync.
-                    try await M3UClient().validatePlaylist(at: urlString)
+                    try await M3UClient().validatePlaylist(at: urlString, userAgent: enteredUserAgent)
                     let playlist = Playlist(name: playlistName, m3uURL: urlString, epgURL: epgURLString)
+                    playlist.userAgent = enteredUserAgent
                     insertAndFinish(playlist)
                 }
             } catch {

@@ -1,0 +1,44 @@
+name: Sideload macOS build
+on:
+  workflow_dispatch:
+  push:
+    branches: [neo/user-agent-on-add]
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: Lume }
+      - uses: actions/checkout@v4
+        with: { repository: bilipp/LumeEngine, path: LumeEngine }
+      - name: Pick newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+      - name: Build
+        working-directory: Lume
+        run: |
+          set -o pipefail
+          xcodebuild build -project Lume.xcodeproj -scheme Lume -configuration Sideload \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipPackagePluginValidation -skipMacroValidation \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGN_ENTITLEMENTS=Lume/Lume-Sideload-macOS.entitlements \
+            | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|warning: .*User-Agent|BUILD (SUCCEEDED|FAILED)|\*\*'
+      - name: Package
+        if: success()
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name 'Lume.app' | head -1)
+          codesign --force --deep -s - --entitlements Lume/Lume/Lume-Sideload-macOS.entitlements "$APP"
+          codesign -dv --entitlements - "$APP" 2>&1 | tail -20
+          ditto -c -k --keepParent "$APP" Lume-macOS-sideload.zip
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with: { name: Lume-macOS-sideload, path: Lume-macOS-sideload.zip }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: build-log, path: ${{ runner.temp }}/build.log }
