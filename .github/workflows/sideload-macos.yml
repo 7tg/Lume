@@ -12,6 +12,10 @@ jobs:
         with: { path: Lume }
       - uses: actions/checkout@v4
         with: { repository: bilipp/LumeEngine, path: LumeEngine }
+      - uses: actions/checkout@v4
+        with: { repository: bilipp/LumeRecorder, path: LumeRecorder }
+      - uses: actions/checkout@v4
+        with: { repository: bilipp/LumeCloud, path: LumeCloud }
       - name: Pick newest Xcode
         run: |
           ls -d /Applications/Xcode*.app
